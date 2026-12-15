@@ -39,11 +39,36 @@ button,input{font:inherit}button{color:inherit;border:0;cursor:pointer}button:fo
 .action-overlay{position:fixed;inset:0;z-index:40;background:#0009;display:none;align-items:flex-end;justify-content:center}.action-overlay.open{display:flex}.action-sheet{width:min(100%,600px);background:#202027;border:1px solid #ffffff18;border-radius:25px 25px 0 0;padding:19px 18px calc(22px + env(safe-area-inset-bottom));box-shadow:0 -15px 50px #0007}.action-sheet h3{margin:0 0 12px;font-size:17px}.action-item{width:100%;display:flex;align-items:center;gap:13px;text-align:left;background:#ffffff08;padding:14px;border-radius:14px;margin:7px 0}.action-item svg{width:20px;height:20px;color:var(--accent);flex:none}.action-item span{font-size:14px}.pick-row{display:flex;align-items:center;gap:11px;padding:12px 2px;border-bottom:1px solid var(--line)}.pick-row input{width:19px;height:19px;accent-color:var(--accent)}.pick-row span{flex:1;font-size:14px}.sheet-sub{font-size:12px;color:var(--muted);margin:-4px 0 10px}
 @media(max-height:740px){.fp-art{width:min(58vw,260px);margin:15px auto}.fp-meta{margin-bottom:8px}.track-wave-btn{min-height:46px;margin:5px 0 10px}.fp-controls{margin:10px 0}.fp-controls .big{width:56px;height:56px}}
 @media(min-width:650px){.app{padding:0 26px}.hero{padding:35px}.collection-intro{font-size:14px}}
+
+/* Music Uncensored visual polish */
+.top{height:72px}
+.top-status{display:flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid #c5ff5a26;border-radius:20px;background:#c5ff5a0b;color:#b9c99a;font-size:9px;font-weight:800;letter-spacing:1px}
+.top-status i{width:7px;height:7px;border-radius:50%;background:#c5ff5a;box-shadow:0 0 10px #c5ff5a;display:block}
+body{background:radial-gradient(ellipse at 12% 8%,#352443 0,transparent 34%),radial-gradient(ellipse at 92% 38%,#1d3035 0,transparent 32%),#101014}
+.app{max-width:700px}
+.hero{min-height:320px;padding:30px 22px 25px;border-color:#ffffff20;background:linear-gradient(145deg,#29213a 0%,#1b1a24 52%,#182126 100%);box-shadow:0 24px 70px #0005,inset 0 1px #ffffff12}
+.hero:before{width:310px;height:310px;top:-155px;background:#b49aff25;filter:blur(48px)}
+.hero:after{content:"";position:absolute;width:190px;height:190px;border-radius:50%;right:-105px;bottom:-125px;background:#c5ff5a12;filter:blur(30px);pointer-events:none}
+.hero-kicker{color:#d8ff8a;letter-spacing:2.4px}
+.play-orb{width:112px;height:112px;background:linear-gradient(145deg,#efffc8,#c5ff5a 65%,#8bcf30);box-shadow:0 0 0 10px #c5ff5a0b,0 0 55px #c5ff5a38,0 15px 35px #0006}
+.play-orb svg{width:31px;height:31px}
+.hero-title{font-size:23px;letter-spacing:-.6px}
+.section-head{margin-top:30px}
+.section-head h2{font-size:19px}
+.track{background:linear-gradient(110deg,#ffffff0b,#ffffff05);border-color:#ffffff0d;transition:transform .18s,border-color .18s}
+.track:active{transform:scale(.985);border-color:#c5ff5a55}
+.cover{box-shadow:0 7px 18px #0004}
+.bottom{background:#111116eF;border-top-color:#ffffff18}
+.nav button{font-weight:650;letter-spacing:.1px}
+.searchbox{background:#ffffff0b;border-color:#ffffff18}
+.author-card,.editorial,.profile-tile{box-shadow:0 10px 28px #0002}
+.demo-note{color:#777783}
+@media(min-width:650px){.hero{min-height:345px;padding:38px}.play-orb{margin-top:30px}}
 </style>
 </head>
 <body>
 <div class="app">
-<header class="top"><div class="brand">MUSIC <span>UNCENSORED</span></div><div class="avatar" id="topAvatar">M</div></header>
+<header class="top"><div class="brand">MUSIC <span>UNCENSORED</span></div><div class="top-status"><i></i><span>AUDIOUS CONNECTED</span></div></header>
 
 <main id="wavePage" class="page active">
   <div class="eyebrow">ТВОЙ МУЗЫКАЛЬНЫЙ ПОТОК</div>
@@ -63,7 +88,7 @@ button,input{font:inherit}button{color:inherit;border:0;cursor:pointer}button:fo
   </section>
   <div class="section-head"><h2>Может понравиться</h2><button class="textbtn" onclick="showPage('collectionsPage')">Подборки</button></div>
   <div id="waveTracks" class="tracklist"></div>
-  <p class="demo-note">Сейчас это демонстрационный каталог и визуальный прототип. Реальное аудио и музыкальные API ещё не подключены.</p>
+  <p class="demo-note">Каталог загружается из Audius. Выбирай трек и собирай свою волну.</p>
 </main>
 
 <main id="collectionsPage" class="page">
@@ -78,7 +103,7 @@ button,input{font:inherit}button{color:inherit;border:0;cursor:pointer}button:fo
   <div class="editorial" onclick="openEditorial('premieres')"><div class="editorial-art">✦</div><div><span class="tag">Редакционный выбор</span><h3>На радаре</h3><p>Релизы и артисты, за которыми стоит последить.</p></div></div>
   <div class="section-head"><h2>Под настроение</h2></div>
   <div class="horizontal" id="moods"></div>
-  <p class="demo-note">Чарты, авторы и релизы здесь пока представлены демонстрационными карточками. Они не являются актуальными рейтингами или реальными новинками. Подключение каталога и серверного источника данных будет отдельным этапом.</p>
+  <p class="demo-note">Редакционные подборки постепенно наполняются реальными данными. Демонстрационные карточки не являются официальными рейтингами.</p>
 </main>
 
 <main id="searchPage" class="page">
