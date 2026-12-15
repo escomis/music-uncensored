@@ -126,7 +126,7 @@ button,input{font:inherit}button{color:inherit;border:0;cursor:pointer}button:fo
   <button onclick="nextTrack()" aria-label="Следующий трек"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM5 6v12l9-6z"/></svg></button>
   <button id="repeatBtn" onclick="cycleRepeat()" aria-label="Повтор"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></svg><span class="repeat-label" id="repeatLabel"></span></button>
  </div>
- <div class="fp-bottom-note">Воспроизведение пока демонстрационное</div>
+ <div class="fp-bottom-note">Источник: Audius · Music Uncensored</div>
 </div>
 <div class="action-overlay" id="playerMenu"><div class="action-sheet"><h3 id="playerMenuTitle">Действия с треком</h3>
  <button class="action-item" onclick="openPlaylistPicker()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h16M4 10h16M4 15h9M4 20h9M18 15v6m-3-3h6"/></svg><span>Добавить в плейлист</span></button>
@@ -141,6 +141,139 @@ button,input{font:inherit}button{color:inherit;border:0;cursor:pointer}button:fo
 <input type="file" id="coverFile" accept="image/*" hidden>
 
 <script>
+
+/* AUDIOUS_LIVE_INTEGRATION */
+const MUSIC_API='https://music-uncensored-api.sermakeev-345.workers.dev/api';
+const musicAudio=document.createElement('audio');
+musicAudio.id='musicAudio';musicAudio.preload='none';musicAudio.setAttribute('playsinline','');
+document.body.appendChild(musicAudio);
+let searchTimer=null,apiTracksLoaded=false;
+function safeText(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function extractApiTracks(json){
+  if(Array.isArray(json))return json;
+  if(Array.isArray(json?.data))return json.data;
+  if(Array.isArray(json?.results))return json.results;
+  if(Array.isArray(json?.tracks))return json.tracks;
+  if(Array.isArray(json?.data?.tracks))return json.data.tracks;
+  return [];
+}
+function normalizeApiTrack(raw){
+  const user=raw.user||raw.artist||{};
+  const artwork=raw.artwork||raw.cover||raw.thumbnail||{};
+  const coverUrl=typeof artwork==='string'?artwork:(artwork['480x480']||artwork['150x150']||artwork['1000x1000']||artwork.url||'');
+  const id=String(raw.id??raw.track_id??'');
+  if(!id)return null;
+  return {id:'audius_'+id,providerId:id,title:String(raw.title||'Без названия'),artist:String(user.name||raw.artist_name||raw.artist||'Неизвестный исполнитель'),genre:String(raw.genre||'Музыка'),mood:String(raw.mood||'mixed'),cover:'♪',coverUrl,duration:Number(raw.duration||0),permalink:raw.permalink||'',provider:'Audius',colors:['#302a42','#78536f']};
+}
+async function requestMusic(path){
+  const response=await fetch(MUSIC_API+path,{headers:{'Accept':'application/json'}});
+  if(!response.ok)throw new Error('API '+response.status);
+  return response.json();
+}
+function coverStyle(t){
+  if(t?.coverUrl)return "background-image:url('"+String(t.coverUrl).replace(/'/g,'%27')+"');background-size:cover;background-position:center;background-color:#292333";
+  return `background:linear-gradient(135deg,${t?.colors?.[0]||'#343047'},${t?.colors?.[1]||'#855d8e'})`;
+}
+function trackRow(t){
+  const art=t.coverUrl?'<img src="'+safeText(t.coverUrl)+'" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;position:absolute;inset:0">':'<span>'+safeText(t.cover||'♪')+'</span>';
+  return '<div class="track"><div class="cover" style="'+coverStyle(t)+'">'+art+'</div><div class="track-info" onclick="playTrack(\''+safeText(t.id)+'\')"><div class="track-title">'+safeText(t.title)+'</div><div class="track-artist">'+safeText(t.artist)+'</div></div><div class="track-actions"><button class="iconbtn '+(liked.includes(t.id)?'liked':'')+'" onclick="toggleLike(\''+safeText(t.id)+'\')" aria-label="В избранное">'+(liked.includes(t.id)?'♥':'♡')+'</button><button class="iconbtn" onclick="trackMenu(\''+safeText(t.id)+'\')" aria-label="Ещё">•••</button></div></div>';
+}
+function updatePlayer(){
+  if(!current)return;
+  $('miniTitle').textContent=current.title;$('miniArtist').textContent=current.artist;
+  $('miniCover').innerHTML=current.coverUrl?'<img src="'+safeText(current.coverUrl)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">':'<span>'+safeText(current.cover||'♪')+'</span>';
+  $('miniCover').style.cssText=coverStyle(current);
+  $('fpTitle').textContent=current.title;$('fpArtist').textContent=current.artist;
+  $('fpArt').innerHTML=current.coverUrl?'<img src="'+safeText(current.coverUrl)+'" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">':safeText(current.cover||'♪');
+  $('fpArt').style.cssText=coverStyle(current);
+  $('fpBackdrop').innerHTML=current.coverUrl?'<img src="'+safeText(current.coverUrl)+'" alt="" style="width:100%;height:100%;object-fit:cover;opacity:.65">':safeText(current.cover||'♪');
+  $('fpBackdrop').style.cssText=coverStyle(current)+';background-size:cover;background-position:center';
+  $('fullPlayer').style.setProperty('--glow',current.colors?.[0]||'#5a3d79');$('fullPlayer').style.setProperty('--glow2',current.colors?.[1]||'#d15d89');
+  $('miniToggle').textContent=playing?'Ⅱ':'▶';$('fpToggle').textContent=playing?'Ⅱ':'▶';$('fpToggle').setAttribute('aria-label',playing?'Пауза':'Воспроизвести');
+  $('fullPlayer').classList.toggle('playing',playing);$('fullPlayer').classList.toggle('paused',!playing);
+  $('likeBtn').classList.toggle('active',liked.includes(current.id));$('dislikeBtn').classList.toggle('disliked',disliked.includes(current.id));
+  $('shuffleBtn').classList.toggle('active',shuffleEnabled);$('repeatBtn').classList.toggle('active',repeatMode>0);$('repeatLabel').textContent=repeatMode===2?'1':'';
+  $('fpSource').innerHTML='СЕЙЧАС ИГРАЕТ<strong>'+safeText(playerSource)+'</strong>';
+  $('seekBar').max=Math.max(1,Math.floor(musicAudio.duration||current.duration||210));$('seekBar').value=progress;
+  $('elapsed').textContent=formatTime(progress);$('duration').textContent=formatTime(musicAudio.duration||current.duration||210);
+}
+function playTrack(id,queueIds=null){
+  const t=tracks.find(x=>x.id===id);if(!t)return;
+  if(!queueIds)playerSource='Твоя волна';
+  if(queueIds){playQueue=queueIds.slice();queueIndex=Math.max(0,playQueue.indexOf(id))}
+  else{playQueue=tracks.map(x=>x.id);queueIndex=playQueue.indexOf(id)}
+  current=t;progress=0;playing=true;recent=[id,...recent.filter(x=>x!==id)].slice(0,8);save();
+  if(t.provider==='Audius'){
+    musicAudio.src=MUSIC_API+'/stream/'+encodeURIComponent(t.providerId);
+    musicAudio.load();
+    musicAudio.play().then(()=>{playing=true;updatePlayer()}).catch(()=>{playing=false;updatePlayer();toast('Не удалось запустить поток. Проверь подключение и повтори.')});
+  }else{
+    musicAudio.pause();musicAudio.removeAttribute('src');musicAudio.load();playing=false;
+    toast('Этот демо-трек пока не имеет аудиофайла');
+  }
+  updatePlayer();$('miniPlayer').classList.add('show');$('fullPlayer').classList.remove('open');
+  $('waveStatus').textContent='Волна играет';$('waveCopy').textContent='Реальные треки из Audius';$('tuneBtn').classList.add('show');renderTracks();
+}
+function togglePlay(){
+  if(!current){if(tracks.length)playTrack(tracks[0].id);return}
+  if(current.provider!=='Audius'){toast('У этого демо-трека нет аудио');return}
+  if(musicAudio.paused){musicAudio.play().then(()=>{playing=true;updatePlayer()}).catch(()=>toast('Браузер не разрешил воспроизведение'))}
+  else musicAudio.pause();
+}
+function startProgress(){clearInterval(progressTimer)}
+function nextTrack(){
+  if(!playQueue.length)return;
+  if(repeatMode===2){musicAudio.currentTime=0;musicAudio.play();return}
+  let idx=shuffleEnabled&&playQueue.length>1?Math.floor(Math.random()*playQueue.length):queueIndex+1;
+  if(idx>=playQueue.length){if(repeatMode===1)idx=0;else{playing=false;updatePlayer();return}}
+  playTrack(playQueue[idx],playQueue);
+}
+function previousTrack(){
+  if(musicAudio.currentTime>3){musicAudio.currentTime=0;return}
+  let idx=queueIndex-1;if(idx<0)idx=repeatMode===1?playQueue.length-1:0;
+  if(playQueue[idx])playTrack(playQueue[idx],playQueue);
+}
+function renderTracks(){
+  const visible=tracks.filter(t=>!disliked.includes(t.id));
+  $('waveTracks').innerHTML=visible.slice(0,8).map(trackRow).join('')||'<div class="empty">Пока нет подходящих треков.</div>';
+  $('recentTracks').innerHTML=recent.length?recent.map(id=>tracks.find(t=>t.id===id)).filter(Boolean).map(trackRow).join(''):'<div class="empty">Здесь появятся недавно прослушанные треки</div>';
+  updateCounts();
+}
+async function loadAudiusTrending(){
+  try{
+    const json=await requestMusic('/trending?limit=30');
+    const incoming=extractApiTracks(json).map(normalizeApiTrack).filter(Boolean);
+    if(!incoming.length)throw new Error('Пустой каталог');
+    tracks.splice(0,tracks.length,...incoming);playQueue=tracks.map(t=>t.id);apiTracksLoaded=true;
+    renderTracks();renderCollections();$('waveStatus').textContent='Музыка из Audius';$('waveCopy').textContent='Каталог обновлён. Выбирай, что слушать.';
+  }catch(error){console.warn('Audius trending:',error);$('waveCopy').textContent='Не удалось загрузить каталог. Проверь соединение.'}
+}
+async function searchAudius(query){
+  const q=query.trim();if(!q){$('searchResults').innerHTML='<div class="empty">Начни вводить название или исполнителя</div>';return}
+  $('searchResults').innerHTML='<div class="empty">Ищем в Audius…</div>';
+  try{
+    const json=await requestMusic('/search?q='+encodeURIComponent(q)+'&limit=25');
+    const found=extractApiTracks(json).map(normalizeApiTrack).filter(Boolean);
+    if(!found.length){$('searchResults').innerHTML='<div class="empty">Ничего не найдено</div>';return}
+    const unique=found.filter(t=>!tracks.some(x=>x.id===t.id));
+    tracks.splice(0,0,...unique);
+    $('searchResults').innerHTML=found.map(trackRow).join('');
+  }catch(error){console.error(error);$('searchResults').innerHTML='<div class="empty">Поиск временно недоступен. Попробуй ещё раз.</div>'}
+}
+musicAudio.addEventListener('play',()=>{playing=true;updatePlayer()});
+musicAudio.addEventListener('pause',()=>{playing=false;updatePlayer()});
+musicAudio.addEventListener('timeupdate',()=>{
+  if(!current||current.provider!=='Audius')return;
+  progress=Math.floor(musicAudio.currentTime);$('seekBar').max=Math.max(1,Math.floor(musicAudio.duration||current.duration||210));
+  $('seekBar').value=progress;$('elapsed').textContent=formatTime(progress);
+  $('duration').textContent=formatTime(musicAudio.duration||current.duration||210);
+});
+musicAudio.addEventListener('ended',()=>{if(repeatMode===2){musicAudio.currentTime=0;musicAudio.play()}else nextTrack()});
+musicAudio.addEventListener('error',()=>{if(current?.provider==='Audius'){playing=false;updatePlayer();toast('Поток не загрузился. Попробуй другой трек.')}});
+$('seekBar').addEventListener('change',e=>{if(current?.provider==='Audius')musicAudio.currentTime=Number(e.target.value)});
+$('searchInput').addEventListener('input',e=>{clearTimeout(searchTimer);const q=e.target.value;searchTimer=setTimeout(()=>searchAudius(q),450)});
+$('wavePlay').onclick=()=>{if(!current||!playing){const first=tracks.find(t=>!disliked.includes(t.id))||tracks[0];if(first)playTrack(first.id,tracks.filter(t=>!disliked.includes(t.id)).map(t=>t.id))}else togglePlay();$('tuneBtn').classList.add('show')};
+
 const tracks=[
 {id:'t1',title:'ДИНАСТИЯ',artist:'VILLIAN, madk1d',genre:'rap',mood:'dark',cover:'D',colors:['#30204e','#a34d72']},
 {id:'t2',title:'Отмели',artist:'VILLIAN',genre:'rap',mood:'calm',cover:'О',colors:['#203a50','#6d8392']},
@@ -228,7 +361,7 @@ function closeModal(){$('modal').classList.remove('open')}
 $('modalConfirm').onclick=()=>{const v=$('modalInput').value.trim();modalAction?.(v);closeModal()};$('modalInput').addEventListener('keydown',e=>{if(e.key==='Enter')$('modalConfirm').click()});
 $('searchInput').addEventListener('input',e=>{const q=e.target.value.toLowerCase().trim();const found=tracks.filter(t=>(t.title+' '+t.artist).toLowerCase().includes(q));$('searchResults').innerHTML=q?(found.length?found.map(trackRow).join(''):'<div class="empty">Ничего не найдено</div>'):'<div class="empty">Начни вводить название или исполнителя</div>'});
 function renderDetail(){/* detail is rebuilt by the active screen action */}
-renderCollections();renderTracks();updateCounts();
+renderCollections();renderTracks();updateCounts();loadAudiusTrending();
 </script>
 
 <!-- Music Uncensored: Audius Worker integration checkpoint -->
