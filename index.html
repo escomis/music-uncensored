@@ -65,10 +65,11 @@ body{background:radial-gradient(ellipse at 12% 8%,#352443 0,transparent 34%),rad
 .demo-note{color:#777783}
 @media(min-width:650px){.hero{min-height:345px;padding:38px}.play-orb{margin-top:30px}}
 </style>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
 <div class="app">
-<header class="top"><div class="brand">MUSIC <span>UNCENSORED</span></div><div class="top-status"><i></i><span>AUDIOUS CONNECTED</span></div></header>
+<header class="top"><div class="brand">MUSIC <span>UNCENSORED</span></div><div class="top-status"><i></i><span>MUSIC API CONNECTED</span></div></header>
 
 <main id="wavePage" class="page active">
   <div class="eyebrow">ТВОЙ МУЗЫКАЛЬНЫЙ ПОТОК</div>
@@ -160,7 +161,7 @@ body{background:radial-gradient(ellipse at 12% 8%,#352443 0,transparent 34%),rad
  <button class="action-item" onclick="shareCurrentTrack()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4m-6.6 7.4 6.6 4.4"/></svg><span>Поделиться треком</span></button>
  <button class="secondary" style="width:100%;margin-top:8px" onclick="closePlayerMenu()">Закрыть</button>
 </div></div>
-<div class="action-overlay" id="playlistPicker"><div class="action-sheet"><h3>Добавить в плейлист</h3><p class="sheet-sub">Можно выбрать сразу несколько плейлистов.</p><div id="playlistChoices"></div><div class="sheet-actions"><button class="secondary" onclick="closePlaylistPicker()">Отмена</button><button class="primary" onclick="confirmPlaylistAdd()">Добавить</button></div><button class="textbtn" style="margin-top:14px" onclick="createPlaylistFromPlayer()">＋ Создать новый плейлист</button></div></div>
+<div class="action-overlay" id="playlistPicker"><div class="action-sheet"><h3>Добавить в плейлист</h3><p class="sheet-sub">Можно выбрать сразу несколько плейлистов.</p><button class="primary" id="telegramDownloadBtn" style="width:100%;margin:0 0 14px" onclick="downloadCurrentTrackToTelegram()">↓ Скачать в Telegram</button><div id="playlistChoices"></div><div class="sheet-actions"><button class="secondary" onclick="closePlaylistPicker()">Отмена</button><button class="primary" onclick="confirmPlaylistAdd()">Добавить</button></div><button class="textbtn" style="margin-top:14px" onclick="createPlaylistFromPlayer()">＋ Создать новый плейлист</button></div></div>
 <div class="modal" id="modal"><div class="sheet"><h3 id="modalTitle">Новый плейлист</h3><input id="modalInput" placeholder="Название"><div class="sheet-actions"><button class="secondary" onclick="closeModal()">Отмена</button><button class="primary" id="modalConfirm">Создать</button></div></div></div>
 <div class="toast" id="toast"></div>
 <input type="file" id="coverFile" accept="image/*" hidden>
@@ -254,6 +255,22 @@ function closeModal(){$('modal').classList.remove('open')}
 $('modalConfirm').onclick=()=>{const v=$('modalInput').value.trim();modalAction?.(v);closeModal()};$('modalInput').addEventListener('keydown',e=>{if(e.key==='Enter')$('modalConfirm').click()});
 $('searchInput').addEventListener('input',e=>{const q=e.target.value.toLowerCase().trim();const found=tracks.filter(t=>(t.title+' '+t.artist).toLowerCase().includes(q));$('searchResults').innerHTML=q?(found.length?found.map(trackRow).join(''):'<div class="empty">Ничего не найдено</div>'):'<div class="empty">Начни вводить название или исполнителя</div>'});
 function renderDetail(){/* detail is rebuilt by the active screen action */}
+const tgApp=window.Telegram?.WebApp;
+if(tgApp){tgApp.ready();tgApp.expand();}
+async function downloadCurrentTrackToTelegram(){
+  if(!current){toast('Сначала выбери композицию');return;}
+  if(!tgApp?.initData){toast('Открой приложение через Telegram-бота');return;}
+  if(current.provider!=='Audius'){toast('Скачивание из этого источника пока не подключено');return;}
+  const button=$('telegramDownloadBtn');
+  if(button){button.disabled=true;button.textContent='Отправляем…';}
+  try{
+    const response=await fetch(MUSIC_API+'/telegram/download',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({initData:tgApp.initData,provider:current.provider,providerId:current.providerId,title:current.title,artist:current.artist})});
+    const result=await response.json();
+    if(!response.ok||!result.success)throw new Error(result.error||'Не удалось отправить трек');
+    closePlaylistPicker();toast('Трек отправлен в Telegram');
+  }catch(error){toast(error.message||'Ошибка отправки');}
+  finally{if(button){button.disabled=false;button.textContent='↓ Скачать в Telegram';}}
+}
 /* AUDIOUS_LIVE_INTEGRATION */
 const MUSIC_API='https://music-uncensored-api.sermakeev-345.workers.dev/api';
 const musicAudio=document.createElement('audio');
@@ -326,7 +343,7 @@ function playTrack(id,queueIds=null){
     toast('Этот демо-трек пока не имеет аудиофайла');
   }
   updatePlayer();$('miniPlayer').classList.add('show');$('fullPlayer').classList.remove('open');
-  $('waveStatus').textContent='Волна играет';$('waveCopy').textContent='Реальные треки из Audius';$('tuneBtn').classList.add('show');renderTracks();
+  $('waveStatus').textContent='Волна играет';$('waveCopy').textContent='Доступные треки из Audius';$('tuneBtn').classList.add('show');renderTracks();
 }
 function togglePlay(){
   if(!current){if(tracks.length)playTrack(tracks[0].id);return}
@@ -359,12 +376,12 @@ async function loadAudiusTrending(){
     const incoming=extractApiTracks(json).map(normalizeApiTrack).filter(Boolean);
     if(!incoming.length)throw new Error('Пустой каталог');
     tracks.splice(0,tracks.length,...incoming);playQueue=tracks.map(t=>t.id);apiTracksLoaded=true;
-    renderTracks();renderCollections();$('waveStatus').textContent='Audius + Jamendo';$('waveCopy').textContent='Два каталога. Выбирай, что слушать.';
+    renderTracks();renderCollections();$('waveStatus').textContent='Audius';$('waveCopy').textContent='Каталог Audius. Другие источники подключим отдельно.';
   }catch(error){console.warn('Audius trending:',error);$('waveCopy').textContent='Не удалось загрузить каталог. Проверь соединение.'}
 }
 async function searchAudius(query){
   const q=query.trim();if(!q){$('searchResults').innerHTML='<div class="empty">Начни вводить название или исполнителя</div>';return}
-  $('searchResults').innerHTML='<div class="empty">Ищем в Audius и Jamendo…</div>';
+  $('searchResults').innerHTML='<div class="empty">Ищем в Audius…</div>';
   try{
     const json=await requestMusic('/search?q='+encodeURIComponent(q)+'&limit=25');
     const found=extractApiTracks(json).map(normalizeApiTrack).filter(Boolean);
