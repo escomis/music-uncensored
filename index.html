@@ -307,7 +307,7 @@ function coverStyle(t){
 }
 function trackRow(t){
   const art=t.coverUrl?'<img src="'+safeText(t.coverUrl)+'" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;position:absolute;inset:0">':'<span>'+safeText(t.cover||'♪')+'</span>';
-  return '<div class="track"><div class="cover" style="'+coverStyle(t)+'">'+art+'</div><div class="track-info" onclick="playTrack(\''+safeText(t.id)+'\')"><div class="track-title">'+safeText(t.title)+'</div><div class="track-artist">'+safeText(t.artist)+'</div></div><div class="track-actions"><button class="iconbtn '+(liked.includes(t.id)?'liked':'')+'" onclick="toggleLike(\''+safeText(t.id)+'\')" aria-label="В избранное">'+(liked.includes(t.id)?'♥':'♡')+'</button><button class="iconbtn" onclick="trackMenu(\''+safeText(t.id)+'\')" aria-label="Ещё">•••</button></div></div>';
+  return '<div class="track"><div class="cover" style="'+coverStyle(t)+'">'+art+'</div><div class="track-info" onclick="playTrack(\''+safeText(t.id)+'\')"><div class="track-title">'+safeText(t.title)+'</div><div class="track-artist">'+safeText(t.artist)+(t.provider?' · '+safeText(t.provider):'')+'</div></div><div class="track-actions"><button class="iconbtn '+(liked.includes(t.id)?'liked':'')+'" onclick="toggleLike(\''+safeText(t.id)+'\')" aria-label="В избранное">'+(liked.includes(t.id)?'♥':'♡')+'</button><button class="iconbtn" onclick="trackMenu(\''+safeText(t.id)+'\')" aria-label="Ещё">•••</button></div></div>';
 }
 function updatePlayer(){
   if(!current)return;
